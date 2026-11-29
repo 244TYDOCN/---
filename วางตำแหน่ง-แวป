@@ -1,0 +1,494 @@
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+-- ตัวแปรตั้งค่า
+local globalPingPong = false
+local enableDelays = true
+
+-- 1. สร้าง หน้าจอ GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MultiTeleportGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- ปุ่มเปิด/ปิดหน้าต่าง (Toggle Button)
+local toggleButton = Instance.new("TextButton")
+toggleButton.Size = UDim2.new(0, 45, 0, 45)
+toggleButton.Position = UDim2.new(0, 20, 0.5, -22)
+toggleButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+toggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleButton.Text = "TP"
+toggleButton.Font = Enum.Font.SourceSansBold
+toggleButton.TextSize = 18
+toggleButton.Active = true
+toggleButton.Draggable = true
+toggleButton.Parent = screenGui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(0, 10)
+toggleCorner.Parent = toggleButton
+
+-- กรอบหลัก
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 390, 0, 390)
+frame.Position = UDim2.new(0.5, -195, 0.5, -195)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = screenGui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 10)
+frameCorner.Parent = frame
+
+-- ระบบเปิด/ปิดหน้าต่างหลัก
+local isOpen = true
+toggleButton.MouseButton1Click:Connect(function()
+	isOpen = not isOpen
+	frame.Visible = isOpen
+	toggleButton.BackgroundColor3 = isOpen and Color3.fromRGB(0, 120, 215) or Color3.fromRGB(80, 80, 80)
+end)
+
+-- แถบหัวข้อ + ปุ่มตั้งค่าต่างๆ
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 40)
+header.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+header.BorderSizePixel = 0
+header.Parent = frame
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 10)
+headerCorner.Parent = header
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0, 110, 1, 0)
+title.Position = UDim2.new(0, 8, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "TP Manager"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 15
+title.Parent = header
+
+-- ปุ่ม ❌ (ปิด/ทำลายสคริปต์และ GUI ทั้งหมด)
+local destroyBtn = Instance.new("TextButton")
+destroyBtn.Size = UDim2.new(0, 32, 0, 30)
+destroyBtn.Position = UDim2.new(1, -228, 0, 5)
+destroyBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+destroyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+destroyBtn.Text = "❌"
+destroyBtn.Font = Enum.Font.SourceSansBold
+destroyBtn.TextSize = 15
+destroyBtn.Parent = header
+
+local destroyCorner = Instance.new("UICorner")
+destroyCorner.CornerRadius = UDim.new(0, 6)
+destroyCorner.Parent = destroyBtn
+
+destroyBtn.MouseButton1Click:Connect(function()
+	screenGui:Destroy()
+end)
+
+-- ปุ่ม 🕒 (เปิด/ปิด ระบบหยุดพัก)
+local delayBtn = Instance.new("TextButton")
+delayBtn.Size = UDim2.new(0, 32, 0, 30)
+delayBtn.Position = UDim2.new(1, -192, 0, 5)
+delayBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 70)
+delayBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+delayBtn.Text = "🕒"
+delayBtn.Font = Enum.Font.SourceSansBold
+delayBtn.TextSize = 16
+delayBtn.Parent = header
+
+local delayCorner = Instance.new("UICorner")
+delayCorner.CornerRadius = UDim.new(0, 6)
+delayCorner.Parent = delayBtn
+
+delayBtn.MouseButton1Click:Connect(function()
+	enableDelays = not enableDelays
+	delayBtn.BackgroundColor3 = enableDelays and Color3.fromRGB(0, 150, 70) or Color3.fromRGB(80, 80, 80)
+end)
+
+-- ปุ่มเปิด/ปิด โหมดวาร์ปย้อนกลับ
+local pingPongBtn = Instance.new("TextButton")
+pingPongBtn.Size = UDim2.new(0, 75, 0, 30)
+pingPongBtn.Position = UDim2.new(1, -155, 0, 5)
+pingPongBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+pingPongBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+pingPongBtn.Text = "ย้อนกลับ: ปิด"
+pingPongBtn.Font = Enum.Font.SourceSansBold
+pingPongBtn.TextSize = 11
+pingPongBtn.Parent = header
+
+local pingPongCorner = Instance.new("UICorner")
+pingPongCorner.CornerRadius = UDim.new(0, 6)
+pingPongCorner.Parent = pingPongBtn
+
+pingPongBtn.MouseButton1Click:Connect(function()
+	globalPingPong = not globalPingPong
+	if globalPingPong then
+		pingPongBtn.Text = "ย้อนกลับ: เปิด"
+		pingPongBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 70)
+	else
+		pingPongBtn.Text = "ย้อนกลับ: ปิด"
+		pingPongBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+	end
+end)
+
+-- ปุ่ม Multi-Point (÷)
+local multiAddButton = Instance.new("TextButton")
+multiAddButton.Size = UDim2.new(0, 30, 0, 30)
+multiAddButton.Position = UDim2.new(1, -74, 0, 5)
+multiAddButton.BackgroundColor3 = Color3.fromRGB(200, 120, 0)
+multiAddButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+multiAddButton.Text = "÷"
+multiAddButton.Font = Enum.Font.SourceSansBold
+multiAddButton.TextSize = 20
+multiAddButton.Parent = header
+
+local multiAddCorner = Instance.new("UICorner")
+multiAddCorner.CornerRadius = UDim.new(0, 6)
+multiAddCorner.Parent = multiAddButton
+
+-- ปุ่มเพิ่มจุดปกติ (+)
+local addButton = Instance.new("TextButton")
+addButton.Size = UDim2.new(0, 30, 0, 30)
+addButton.Position = UDim2.new(1, -38, 0, 5)
+addButton.BackgroundColor3 = Color3.fromRGB(0, 170, 90)
+addButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+addButton.Text = "+"
+addButton.Font = Enum.Font.SourceSansBold
+addButton.TextSize = 20
+addButton.Parent = header
+
+local addCorner = Instance.new("UICorner")
+addCorner.CornerRadius = UDim.new(0, 6)
+addCorner.Parent = addButton
+
+-- ScrollingFrame
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, -16, 1, -55)
+scrollFrame.Position = UDim2.new(0, 8, 0, 50)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.ScrollBarThickness = 4
+scrollFrame.Parent = frame
+
+local uiList = Instance.new("UIListLayout")
+uiList.SortOrder = Enum.SortOrder.LayoutOrder
+uiList.Padding = UDim.new(0, 6)
+uiList.Parent = scrollFrame
+
+uiList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	scrollFrame.CanvasSize = UDim2.new(0, 0, 0, uiList.AbsoluteContentSize.Y + 10)
+end)
+
+-- ฟังก์ชันค้นหา RootPart (รองรับทั้งตัวละครและพาหนะ)
+local function getTargetRoot()
+	local char = player.Character
+	if not char then return nil end
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.SeatPart then
+		local vehicle = humanoid.SeatPart.Parent
+		while vehicle and not vehicle:IsA("Model") do vehicle = vehicle.Parent end
+		if vehicle then
+			return vehicle.PrimaryPart or vehicle:FindFirstChildWhichIsA("BasePart") or char:FindFirstChild("HumanoidRootPart")
+		end
+	end
+	return char:FindFirstChild("HumanoidRootPart")
+end
+
+-- ฟังก์ชันเทเลพอร์ตทันที
+local function teleportTo(targetCFrame)
+	local root = getTargetRoot()
+	if root then
+		root.CFrame = targetCFrame
+	end
+end
+
+-- สร้างแถบจุดเดี่ยว (+)
+local locationCounter = 0
+local function createSingleTeleportRow()
+	locationCounter = locationCounter + 1
+	local rowId = locationCounter
+	local savedCFrame, generatedScript = nil, ""
+	local isTeleporting, tpTask = false, nil
+
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+	row.Parent = scrollFrame
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+	local tpBtn = Instance.new("TextButton")
+	tpBtn.Size = UDim2.new(0, 90, 0, 28)
+	tpBtn.Position = UDim2.new(0, 6, 0, 6)
+	tpBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	tpBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+	tpBtn.Text = "วาร์ป " .. rowId
+	tpBtn.Font = Enum.Font.SourceSansBold
+	tpBtn.TextSize = 13
+	tpBtn.Parent = row
+	Instance.new("UICorner", tpBtn).CornerRadius = UDim.new(0, 4)
+
+	local setBtn = Instance.new("TextButton")
+	setBtn.Size = UDim2.new(0, 75, 0, 28)
+	setBtn.Position = UDim2.new(0, 101, 0, 6)
+	setBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+	setBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	setBtn.Text = "วางจุด"
+	setBtn.Font = Enum.Font.SourceSansBold
+	setBtn.TextSize = 13
+	setBtn.Parent = row
+	Instance.new("UICorner", setBtn).CornerRadius = UDim.new(0, 4)
+
+	local copyBtn = Instance.new("TextButton")
+	copyBtn.Size = UDim2.new(0, 90, 0, 28)
+	copyBtn.Position = UDim2.new(0, 181, 0, 6)
+	copyBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+	copyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	copyBtn.Text = "คัดลอกโค้ด"
+	copyBtn.Font = Enum.Font.SourceSansBold
+	copyBtn.TextSize = 12
+	copyBtn.Parent = row
+	Instance.new("UICorner", copyBtn).CornerRadius = UDim.new(0, 4)
+
+	local delBtn = Instance.new("TextButton")
+	delBtn.Size = UDim2.new(0, 28, 0, 28)
+	delBtn.Position = UDim2.new(1, -34, 0, 6)
+	delBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+	delBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	delBtn.Text = "X"
+	delBtn.Font = Enum.Font.SourceSansBold
+	delBtn.TextSize = 13
+	delBtn.Parent = row
+	Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 4)
+
+	setBtn.MouseButton1Click:Connect(function()
+		local root = getTargetRoot()
+		if root then
+			savedCFrame = root.CFrame
+			local cfComponents = {savedCFrame:GetComponents()}
+			generatedScript = string.format("game:GetService('Players').LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(%s)", table.concat(cfComponents, ", "))
+			tpBtn.BackgroundColor3 = Color3.fromRGB(40, 167, 69)
+			copyBtn.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+			setBtn.Text = "วางแล้ว"
+			task.wait(0.8)
+			setBtn.Text = "วางจุดใหม่"
+		end
+	end)
+
+	tpBtn.MouseButton1Click:Connect(function()
+		if not savedCFrame then return end
+		if isTeleporting then
+			isTeleporting = false
+			if tpTask then task.cancel(tpTask) end
+			tpBtn.Text = "วาร์ป " .. rowId
+			tpBtn.BackgroundColor3 = Color3.fromRGB(40, 167, 69)
+			return
+		end
+
+		isTeleporting = true
+		tpBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+		tpTask = task.spawn(function()
+			local root = getTargetRoot()
+			if not root then isTeleporting = false return end
+			local startCF = root.CFrame
+
+			while isTeleporting do
+				tpBtn.Text = "กำลังไป..."
+				teleportTo(savedCFrame)
+				
+				if not isTeleporting then break end
+				if enableDelays then tpBtn.Text = "พักปลายทาง (2s)" task.wait(2) end
+
+				if globalPingPong and isTeleporting then
+					tpBtn.Text = "กำลังกลับ..."
+					teleportTo(startCF)
+					if not isTeleporting then break end
+					if enableDelays then tpBtn.Text = "พักเริ่มต้น (5s)" task.wait(5) end
+				else
+					break
+				end
+			end
+
+			isTeleporting = false
+			tpBtn.BackgroundColor3 = Color3.fromRGB(40, 167, 69)
+			tpBtn.Text = "วาร์ป " .. rowId
+		end)
+	end)
+
+	copyBtn.MouseButton1Click:Connect(function()
+		if generatedScript ~= "" and setclipboard then
+			setclipboard(generatedScript)
+			copyBtn.Text = "คัดลอกแล้ว!"
+			task.wait(1)
+			copyBtn.Text = "คัดลอกโค้ด"
+		end
+	end)
+
+	delBtn.MouseButton1Click:Connect(function()
+		isTeleporting = false
+		if tpTask then task.cancel(tpTask) end
+		row:Destroy()
+	end)
+end
+
+-- สร้างแถบ Multi-Point (÷) พร้อมปุ่มลดจุด (-) และลบแถว (X)
+local function createMultiTeleportRow()
+	local pointList = {}
+	local isTeleporting, tpTask = false, nil
+
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, 0, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(45, 40, 50)
+	row.Parent = scrollFrame
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+	local startBtn = Instance.new("TextButton")
+	startBtn.Size = UDim2.new(0, 90, 0, 28)
+	startBtn.Position = UDim2.new(0, 6, 0, 6)
+	startBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	startBtn.Text = "เริ่มวาร์ป (0)"
+	startBtn.Font = Enum.Font.SourceSansBold
+	startBtn.TextSize = 11
+	startBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+	startBtn.Parent = row
+	Instance.new("UICorner", startBtn).CornerRadius = UDim.new(0, 4)
+
+	local setBtn = Instance.new("TextButton")
+	setBtn.Size = UDim2.new(0, 75, 0, 28)
+	setBtn.Position = UDim2.new(0, 101, 0, 6)
+	setBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+	setBtn.Text = "วางจุด"
+	setBtn.Font = Enum.Font.SourceSansBold
+	setBtn.TextSize = 12
+	setBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	setBtn.Parent = row
+	Instance.new("UICorner", setBtn).CornerRadius = UDim.new(0, 4)
+
+	local removePointBtn = Instance.new("TextButton")
+	removePointBtn.Size = UDim2.new(0, 28, 0, 28)
+	removePointBtn.Position = UDim2.new(0, 181, 0, 6)
+	removePointBtn.BackgroundColor3 = Color3.fromRGB(210, 100, 0)
+	removePointBtn.Text = "-"
+	removePointBtn.Font = Enum.Font.SourceSansBold
+	removePointBtn.TextSize = 18
+	removePointBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	removePointBtn.Parent = row
+	Instance.new("UICorner", removePointBtn).CornerRadius = UDim.new(0, 4)
+
+	local copyBtn = Instance.new("TextButton")
+	copyBtn.Size = UDim2.new(0, 90, 0, 28)
+	copyBtn.Position = UDim2.new(0, 214, 0, 6)
+	copyBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+	copyBtn.Text = "คัดลอกโค้ด"
+	copyBtn.Font = Enum.Font.SourceSansBold
+	copyBtn.TextSize = 11
+	copyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	copyBtn.Parent = row
+	Instance.new("UICorner", copyBtn).CornerRadius = UDim.new(0, 4)
+
+	local delBtn = Instance.new("TextButton")
+	delBtn.Size = UDim2.new(0, 28, 0, 28)
+	delBtn.Position = UDim2.new(1, -34, 0, 6)
+	delBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+	delBtn.Text = "X"
+	delBtn.Font = Enum.Font.SourceSansBold
+	delBtn.TextSize = 13
+	delBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	delBtn.Parent = row
+	Instance.new("UICorner", delBtn).CornerRadius = UDim.new(0, 4)
+
+	setBtn.MouseButton1Click:Connect(function()
+		local root = getTargetRoot()
+		if root then
+			table.insert(pointList, root.CFrame)
+			setBtn.Text = "วางแล้ว " .. #pointList
+			if not isTeleporting then
+				startBtn.Text = "เริ่มวาร์ป (" .. #pointList .. ")"
+				startBtn.BackgroundColor3 = Color3.fromRGB(200, 120, 0)
+			end
+		end
+	end)
+
+	removePointBtn.MouseButton1Click:Connect(function()
+		if #pointList > 0 then
+			table.remove(pointList, #pointList)
+			setBtn.Text = #pointList > 0 and ("วางแล้ว " .. #pointList) or "วางจุด"
+			startBtn.Text = "เริ่มวาร์ป (" .. #pointList .. ")"
+		end
+	end)
+
+	startBtn.MouseButton1Click:Connect(function()
+		if #pointList == 0 then return end
+		if isTeleporting then
+			isTeleporting = false
+			if tpTask then task.cancel(tpTask) end
+			startBtn.BackgroundColor3 = Color3.fromRGB(200, 120, 0)
+			startBtn.Text = "เริ่มวาร์ป (" .. #pointList .. ")"
+			return
+		end
+
+		isTeleporting = true
+		startBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+		tpTask = task.spawn(function()
+			while isTeleporting do
+				-- วาร์ปขาไป 1 -> N
+				for idx, cf in ipairs(pointList) do
+					if not isTeleporting then break end
+					startBtn.Text = "จุดที่ " .. idx .. "/" .. #pointList
+					teleportTo(cf)
+					task.wait(1.2)
+				end
+
+				if not isTeleporting then break end
+				if enableDelays then startBtn.Text = "พักปลายทาง (2s)" task.wait(2) end
+
+				-- วาร์ปขากลับ N-1 -> 1 (ถ้าเปิด ย้อนกลับ)
+				if globalPingPong and #pointList > 1 and isTeleporting then
+					for idx = #pointList - 1, 1, -1 do
+						if not isTeleporting then break end
+						startBtn.Text = "กลับจุดที่ " .. idx
+						teleportTo(pointList[idx])
+						task.wait(1.2)
+					end
+					if not isTeleporting then break end
+					if enableDelays then startBtn.Text = "พักเริ่มต้น (5s)" task.wait(5) end
+				else
+					break
+				end
+			end
+
+			isTeleporting = false
+			startBtn.BackgroundColor3 = Color3.fromRGB(200, 120, 0)
+			startBtn.Text = "เริ่มวาร์ป (" .. #pointList .. ")"
+		end)
+	end)
+
+	copyBtn.MouseButton1Click:Connect(function()
+		if #pointList > 0 and setclipboard then
+			local scriptText = "local points = {\n"
+			for _, cf in ipairs(pointList) do
+				scriptText = scriptText .. string.format("    CFrame.new(%s),\n", table.concat({cf:GetComponents()}, ", "))
+			end
+			scriptText = scriptText .. "}\n\nfor _, cf in ipairs(points) do\n    game:GetService('Players').LocalPlayer.Character.HumanoidRootPart.CFrame = cf\n    task.wait(1.2)\nend"
+			
+			setclipboard(scriptText)
+			copyBtn.Text = "คัดลอกแล้ว!"
+			task.wait(1)
+			copyBtn.Text = "คัดลอกโค้ด"
+		end
+	end)
+
+	delBtn.MouseButton1Click:Connect(function()
+		isTeleporting = false
+		if tpTask then task.cancel(tpTask) end
+		row:Destroy()
+	end)
+end
+
+addButton.MouseButton1Click:Connect(createSingleTeleportRow)
+multiAddButton.MouseButton1Click:Connect(createMultiTeleportRow)
